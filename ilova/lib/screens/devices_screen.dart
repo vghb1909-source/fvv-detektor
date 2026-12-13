@@ -52,7 +52,7 @@ class DevicesScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 const LinearProgressIndicator(),
                 const SizedBox(height: 4),
-                const Text('Bluetooth, Wi-Fi va tarmoq tekshirilmoqda (~12 soniya)'),
+                const Text('Bluetooth, Wi-Fi va tarmoqdagi barcha qurilmalar tekshirilmoqda (~20–30 soniya)'),
               ],
               for (final n in svc.scanNotes)
                 Text(n, style: const TextStyle(fontSize: 12, color: Colors.orange)),

@@ -304,7 +304,20 @@ class DetectorService extends ChangeNotifier {
 
   Future<void> _lan() async {
     try {
+      // 1) O'zini e'lon qiladigan qurilmalar (ONVIF/SSDP)
+      final map = <String, LanDevice>{};
       for (final r in await discoverLan()) {
+        map[r.ip] = r;
+      }
+      // 2) Faol skaner: barcha qurilmalar + kamera portlari (yashirin kameralar ham)
+      try {
+        await sweepSubnet(map);
+      } catch (_) {}
+
+      if (map.isEmpty) {
+        scanNotes.add("Tarmoq: qurilma topilmadi yoki Wi-Fi'ga ulanmagansiz");
+      }
+      for (final r in map.values) {
         _add(FoundDevice(
           kind: 'n',
           mac: r.ip,

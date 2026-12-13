@@ -104,3 +104,78 @@ Future<List<LanDevice>> discoverLan({Duration wait = const Duration(seconds: 3)}
   sock.close();
   return found.values.toList();
 }
+
+// --- Faol tarmoq skaneri: ulangan Wi-Fi'даги barcha qurilmаларни sanaydi ---
+// O'zi e'lon qilmaydigan yashirin IP-kamerани ham topadi (kamera portlari orqali).
+// Faqat o'zingiz ulangan tarmoqни, qisqa tekshiradi.
+
+// Kamera va registratorларда ko'p ochiq turadigan portlar
+const Map<int, String> cameraPorts = {
+  554: 'RTSP (video oqim)',
+  8554: 'RTSP',
+  37777: 'Dahua',
+  34567: 'DVR/NVR',
+  8000: 'Hikvision SDK',
+  80: 'veb',
+  8080: 'veb',
+};
+
+/// Telefonning Wi-Fi IP manzilini topadi (192.168.x.y kabi)
+Future<String?> _ownWifiIp() async {
+  try {
+    for (final ni in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+      final n = ni.name.toLowerCase();
+      if (n.contains('wlan') || n.contains('wifi') || n.contains('en')) {
+        for (final a in ni.addresses) {
+          if (!a.isLoopback && a.address.startsWith('192.168') ||
+              a.address.startsWith('10.') ||
+              a.address.startsWith('172.')) {
+            return a.address;
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// Bitta hostга bitta portга ulanishga urinadi (qisqa timeout)
+Future<bool> _tryPort(String ip, int port, Duration timeout) async {
+  try {
+    final s = await Socket.connect(ip, port, timeout: timeout);
+    s.destroy();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// /24 tarmoqни (192.168.X.1–254) kamera portlari bo'yicha tekshiradi.
+/// found — discoverLan natijasiga qo'shiladi (bir xil IP birlashtiriladi).
+Future<void> sweepSubnet(Map<String, LanDevice> found,
+    {Duration perPort = const Duration(milliseconds: 350)}) async {
+  final myIp = await _ownWifiIp();
+  if (myIp == null) return;
+  final prefix = myIp.substring(0, myIp.lastIndexOf('.') + 1); // "192.168.1."
+  final ports = cameraPorts.keys.toList();
+
+  // Bir vaqtda ko'pi bilan 40 ta ulanish (telefonни qiynaмаслик uchun)
+  const batch = 40;
+  final hosts = [for (var i = 1; i <= 254; i++) '$prefix$i'];
+  for (var start = 0; start < hosts.length; start += batch) {
+    final slice = hosts.skip(start).take(batch);
+    await Future.wait(slice.map((ip) async {
+      for (final port in ports) {
+        if (await _tryPort(ip, port, perPort)) {
+          final d = found.putIfAbsent(ip, () => LanDevice(ip));
+          d.infos.add('Port $port ochiq (${cameraPorts[port]})');
+          // Kamera portlari — ONVIF kabi belgilaymiz
+          if (port == 554 || port == 8554 || port == 37777 || port == 34567 || port == 8000) {
+            d.onvif = true;
+          }
+          if (d.name.isEmpty) d.name = 'Qurilma $ip';
+        }
+      }
+    }));
+  }
+}
