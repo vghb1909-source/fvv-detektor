@@ -23,6 +23,7 @@ class _LensScreenState extends State<LensScreen> with WidgetsBindingObserver {
   bool _redFilter = false;
   CameraImage? _latest;
   List<Glint> _glints = [];
+  bool _tooBright = false;
   int _confirmedBefore = 0;
   String? _error;
   final _tracker = GlintTracker();
@@ -110,12 +111,20 @@ class _LensScreenState extends State<LensScreen> with WidgetsBindingObserver {
         final off = lumaFromImage(imgOff);
         if (on == null || off == null) continue;
 
-        final gs = _tracker.update(findGlints(on, off));
+        // Xona juda yorug' bo'lsa usul ishonchsiz — ogohlantiramiz,
+        // va yolg'on signallarni ko'rsatmaymiz.
+        final bright = avgBrightness(off);
+        final tooBright = bright > 90;
+
+        final gs = tooBright ? <Glint>[] : _tracker.update(findGlints(on, off));
         final confirmed = gs.where((g) => g.confirmed).length;
         if (confirmed > _confirmedBefore) HapticFeedback.mediumImpact();
         _confirmedBefore = confirmed;
         widget.onResult?.call(confirmed);
-        if (mounted) setState(() => _glints = gs);
+        if (mounted) setState(() {
+          _glints = gs;
+          _tooBright = tooBright;
+        });
       } catch (_) {
         await Future.delayed(const Duration(milliseconds: 300));
       }
@@ -181,11 +190,27 @@ class _LensScreenState extends State<LensScreen> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 8),
+        if (!_front && _tooBright)
+          Container(
+            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Text(
+              "Xona juda yorug'. Bu usul faqat qorong'ida ishlaydi — "
+              "pardani torting va chiroqni o'chiring, so'ng qayta qarang.",
+              style: TextStyle(color: Colors.orange),
+            ),
+          ),
         if (!_front)
           Text(
-            _running
-                ? 'Shubhali nuqtalar: ${_glints.length}   •   Tasdiqlangan: $confirmed'
-                : 'Pauza',
+            !_running
+                ? 'Pauza'
+                : _tooBright
+                    ? 'Qorong\'i kutilmoqda…'
+                    : 'Shubhali nuqtalar: ${_glints.length}   •   Tasdiqlangan: $confirmed',
             style: TextStyle(
               fontWeight: FontWeight.bold,
               color: confirmed > 0 ? Colors.red : null,
