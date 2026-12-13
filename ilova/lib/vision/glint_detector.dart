@@ -65,18 +65,18 @@ class Glint {
 List<Glint> findGlints(
   LumaFrame on,
   LumaFrame off, {
-  int minOn = 245, // yoniq kadrda deyarli to'yingan (linza retro-aksi juda yorqin)
-  int minDiff = 110, // o'chiq kadrga nisbatan katta farq (plastik yaltirashini kesadi)
-  int maxSize = 6, // undan katta dog' — oyna/yaltiroq yuza, linza emas
-  int maxResults = 8,
+  int minOn = 250, // yoniq kadrda to'yingan (linza retro-aksi deyarli oq)
+  int minDiff = 140, // o'chiq kadrga nisbatan juda katta farq (gilam/mato yaltirashini kesadi)
+  int maxSize = 4, // linza — juda kichik nuqta; kattasi — yuza aksi
+  int maxResults = 5,
 }) {
   if (on.w != off.w || on.h != off.h) return [];
   final w = on.w, h = on.h, n = w * h;
   final mask = Uint8List(n);
   for (var i = 0; i < n; i++) {
-    // Linza: yoniqда to'yingan VA o'chiqда qorong'i (katta farq).
-    // Plastik/metall yaltirashi o'chiqда ham yorqin qoladi — shuni chiqaramiz.
-    if (on.data[i] >= minOn && on.data[i] - off.data[i] >= minDiff && off.data[i] < 160) {
+    // Linza: yoniqда oq VA o'chiqда qorong'i (katta farq).
+    // Gilam/mato/plastik o'chiqда ham biroz yorqin qoladi — shuni chiqaramiz.
+    if (on.data[i] >= minOn && on.data[i] - off.data[i] >= minDiff && off.data[i] < 110) {
       mask[i] = 1;
     }
   }
@@ -146,7 +146,7 @@ class GlintTracker {
     for (final g in glints) {
       final b = _bucket(g);
       for (final d in [0, -1, 1, -grid, grid, -grid - 1, -grid + 1, grid - 1, grid + 1]) {
-        if ((_score[b + d] ?? 0) >= 3) { g.confirmed = true; break; } // 3 sikl takror
+        if ((_score[b + d] ?? 0) >= 4) { g.confirmed = true; break; } // 4 sikl takror
       }
     }
     return glints;
