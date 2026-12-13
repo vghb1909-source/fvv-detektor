@@ -1,0 +1,27 @@
+name: fvv_detektor
+description: FVV Detektor — yashirin kamera va jiyron aniqlagich ilovasi
+publish_to: 'none'
+version: 0.5.0+5
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # MIT/BSD litsenziya — tijoriy mahsulot uchun bepul
+  flutter_reactive_ble: ^5.3.1
+  permission_handler: ^11.3.1
+  camera: ^0.11.0+2
+  shared_preferences: ^2.3.2
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  wifi_scan: ^0.4.1+1
+  sensors_plus: ^6.0.1
+  crypto: ^3.0.5
+
+flutter:
+  uses-material-design: true
+  # Hisobotda kirill harflari ham chiqishi uchun (SOZLASH.md, 7-band):
+  # assets:
+  #   - assets/fonts/
