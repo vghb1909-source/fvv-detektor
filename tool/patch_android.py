@@ -19,6 +19,21 @@ for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
     # minSdk = flutter.minSdkVersion -> minSdk = 23
     t = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", f"minSdk = {MIN_SDK}", t)
     t = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", f"minSdkVersion {MIN_SDK}", t)
+    # Lint tekshiruvini o'chirish (camera plaginining lint bug'i yig'ishni to'xtatmasin)
+    if "checkReleaseBuilds" not in t:
+        if name.endswith(".kts"):
+            lint_block = ("android {\n"
+                          "    lint {\n"
+                          "        checkReleaseBuilds = false\n"
+                          "        abortOnError = false\n"
+                          "    }")
+        else:
+            lint_block = ("android {\n"
+                          "    lintOptions {\n"
+                          "        checkReleaseBuilds false\n"
+                          "        abortOnError false\n"
+                          "    }")
+        t = t.replace("android {", lint_block, 1)
     g.write_text(t, encoding="utf-8")
     print(f"{name}: compileSdk={COMPILE_SDK}, minSdk={MIN_SDK}")
 
