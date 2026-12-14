@@ -45,7 +45,7 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'FVV Detektor',
+      title: 'Qalqon',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -103,7 +103,7 @@ class _ConnectPageState extends State<ConnectPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'FVV Detektor radiosignal (RF) bilan GSM "jiyron" va radio mikrofonlarni '
+              'Qalqon radiosignal (RF) bilan GSM "jiyron" va radio mikrofonlarni '
               'topadi — buni telefonning o\'zi qila olmaydi. Detektorni yoqing va qidiring.',
             ),
             const SizedBox(height: 16),
@@ -141,7 +141,7 @@ class _ConnectPageState extends State<ConnectPage> {
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.sensors),
-                        title: Text(d.name.isEmpty ? 'FVV Detektor' : d.name),
+                        title: Text(d.name.isEmpty ? 'Qalqon detektor' : d.name),
                         subtitle: Text('Signal: ${d.rssi} dBm'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: connecting ? null : () => svc.connect(d.id),
@@ -181,7 +181,7 @@ class _MainTabsState extends State<MainTabs> {
         final bat = svc.batteryMv;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('FVV Detektor'),
+            title: const Text('Qalqon'),
             leading: IconButton(
               tooltip: 'Jurnal va himoya',
               icon: const Icon(Icons.shield_outlined),

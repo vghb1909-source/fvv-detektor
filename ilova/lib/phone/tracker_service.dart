@@ -119,7 +119,7 @@ class TrackerService extends ChangeNotifier {
       if (bg) {
         if (!await FlutterForegroundTask.isRunningService) {
           await FlutterForegroundTask.startService(
-            notificationTitle: 'FVV Detektor',
+            notificationTitle: 'Qalqon',
             notificationText: 'Treker kuzatuvi faol',
             callback: trackerForegroundCallback,
           );
@@ -147,7 +147,7 @@ class TrackerService extends ChangeNotifier {
       }
     } else if (f == 0 && background) {
       FlutterForegroundTask.updateService(
-        notificationTitle: 'FVV Detektor',
+        notificationTitle: 'Qalqon',
         notificationText: 'Treker kuzatuvi faol',
       );
     }

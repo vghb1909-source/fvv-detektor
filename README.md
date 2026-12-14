@@ -1,4 +1,4 @@
-# FVV Detektor
+# Qalqon
 
 Yashirin kamera, "jiyron" va trekerlarni aniqlash tizimi.
 

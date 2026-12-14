@@ -83,7 +83,7 @@ if "FVV Detektor ruxsatlari" not in text:
     idx = text.index("<application")
     text = text[:idx] + PERMISSIONS.lstrip("\n") + "\n    " + text[idx:]
     # Ilova nomi
-    text = text.replace('android:label="fvv_detektor"', 'android:label="FVV Detektor"')
+    text = text.replace('android:label="fvv_detektor"', 'android:label="Qalqon"')
     # Fon xizmati e'loni (</application> dan oldin)
     if "flutter_foreground_task.service.ForegroundService" not in text:
         text = text.replace("</application>", SERVICE_TAG + "    </application>", 1)

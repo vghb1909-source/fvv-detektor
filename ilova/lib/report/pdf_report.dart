@@ -97,7 +97,7 @@ Future<void> shareReport({
           [t('Tekshiruvchi'), t(inspector)],
           [t('Tekshiruv boshlangan'), fmtDate(svc.sessionStart)],
           [t('Hisobot tuzilgan'), fmtDate(now)],
-          [t('Detektor'), t('FVV Detektor, dastur ${svc.status['v'] ?? '-'}')],
+          [t('Detektor'), t('Qalqon, dastur ${svc.status['v'] ?? '-'}')],
           [t('Kalibrovka'), t(svc.calibrated ? 'bajarilgan' : 'bajarilmagan')],
           [t('Dalolatnoma raqami'), '#${entry.seq}'],
           [t('Nazorat kodi'), entry.shortCode],

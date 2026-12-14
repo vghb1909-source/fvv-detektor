@@ -33,7 +33,7 @@ class RadarScreen extends StatelessWidget {
                   const Text('Radiosignal (RF)', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   const Text("GSM \"jiyron\", radio mikrofon va uzatgichlarni topish uchun "
-                      "FVV Detektor qurilmasi kerak — telefonda bunday qabul qilgich yo'q."),
+                      "Qalqon detektor qurilmasi kerak — telefonda bunday qabul qilgich yo'q."),
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     icon: const Icon(Icons.bluetooth),
