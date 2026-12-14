@@ -56,6 +56,20 @@ PERMISSIONS = """
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Fon rejimi (treker kuzatuvi) uchun -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+"""
+
+# flutter_foreground_task xizmati turini (Android 14+) belgilash
+SERVICE_TAG = """        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="connectedDevice"
+            android:exported="false"
+            tools:replace="android:foregroundServiceType" />
 """
 
 if "FVV Detektor ruxsatlari" not in text:
@@ -70,6 +84,9 @@ if "FVV Detektor ruxsatlari" not in text:
     text = text[:idx] + PERMISSIONS.lstrip("\n") + "\n    " + text[idx:]
     # Ilova nomi
     text = text.replace('android:label="fvv_detektor"', 'android:label="FVV Detektor"')
+    # Fon xizmati e'loni (</application> dan oldin)
+    if "flutter_foreground_task.service.ForegroundService" not in text:
+        text = text.replace("</application>", SERVICE_TAG + "    </application>", 1)
     manifest.write_text(text, encoding="utf-8")
     print("AndroidManifest.xml yangilandi")
 else:

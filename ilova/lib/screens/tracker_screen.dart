@@ -1,36 +1,10 @@
-// "Meni kuzatayotgan treker" — Bluetooth qurilmalarni vaqt davomida kuzatadi.
-// Agar notanish qurilma (AirTag, SmartTag yoki boshqa treker) uzoq vaqt siz bilan
-// birga ko'rinsa, ogohlantiradi. Ekran ochiq turganda ishlaydi.
-import 'dart:async';
-
+// "Meni kuzatayotgan treker" ekrani — TrackerService singletonдан foydalanadi.
+// Fon rejimi yoqilsa, ilova minimallashtirilсa ham kuzatuv davom etadi.
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../permissions.dart';
-
-class _Seen {
-  final String id;
-  String name;
-  int manuf;
-  final DateTime first;
-  DateTime last;
-  int count;
-  int lastRssi;
-  _Seen(this.id, this.name, this.manuf, this.first)
-      : last = first,
-        count = 1,
-        lastRssi = 0;
-
-  Duration get span => last.difference(first);
-  // Treker turi (offline-finding qurilmalari)
-  String? get trackerType {
-    if (manuf == 76) return 'Apple (AirTag bo\'lishi mumkin)';
-    if (manuf == 117) return 'Samsung (SmartTag bo\'lishi mumkin)';
-    if (manuf == 224) return 'Google (Find My Device)';
-    return null;
-  }
-}
+import '../phone/tracker_service.dart';
 
 class TrackerScreen extends StatefulWidget {
   const TrackerScreen({super.key});
@@ -39,76 +13,43 @@ class TrackerScreen extends StatefulWidget {
 }
 
 class _TrackerScreenState extends State<TrackerScreen> {
-  final _ble = FlutterReactiveBle();
-  StreamSubscription<DiscoveredDevice>? _sub;
-  final Map<String, _Seen> _seen = {};
-  bool _monitoring = false;
-  DateTime? _startedAt;
-  String? _error;
-  Timer? _tick;
+  TrackerService get svc => TrackerService.instance;
+  bool _bg = false;
 
-  // "Kuzatmoqda" deb hisoblash uchun: shuncha vaqt davomida qayta-qayta ko'rinsa
-  static const _minSpan = Duration(minutes: 3);
-  static const _minCount = 5;
+  @override
+  void initState() {
+    super.initState();
+    _bg = svc.background;
+    svc.addListener(_u);
+  }
+
+  void _u() => mounted ? setState(() {}) : null;
 
   @override
   void dispose() {
-    _stop();
+    svc.removeListener(_u);
     super.dispose();
   }
 
   Future<void> _start() async {
     if (!await ensureBlePermissions()) {
-      setState(() => _error = 'Bluetooth ruxsati berilmadi');
+      setState(() {});
       return;
     }
-    setState(() {
-      _error = null;
-      _monitoring = true;
-      _startedAt = DateTime.now();
-      _seen.clear();
-    });
-    _sub = _ble.scanForDevices(withServices: [], scanMode: ScanMode.balanced).listen((d) {
-      if (d.name == 'FVV-D1') return;
-      final md = d.manufacturerData;
-      final mf = md.length >= 2 ? md[0] | (md[1] << 8) : -1;
-      final s = _seen.putIfAbsent(
-          d.id, () => _Seen(d.id, d.name, mf, DateTime.now()));
-      s.last = DateTime.now();
-      s.count++;
-      s.lastRssi = d.rssi;
-      if (d.name.isNotEmpty) s.name = d.name;
-      if (mf >= 0) s.manuf = mf;
-    }, onError: (e) {
-      setState(() {
-        _error = 'Xato: $e';
-        _monitoring = false;
-      });
-    });
-    // har 5 soniyada ekranni yangilash va ogohlantirish
-    _tick = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() {});
-    });
+    if (_bg) {
+      // Bildirishnoma ruxsati (Android 13+) va batareya cheklovidan ozod qilish
+      await FlutterForegroundTask.requestNotificationPermission();
+      if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
+        await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+      }
+    }
+    await svc.start(bg: _bg);
   }
-
-  Future<void> _stop() async {
-    await _sub?.cancel();
-    _sub = null;
-    _tick?.cancel();
-    _tick = null;
-    if (mounted) setState(() => _monitoring = false);
-  }
-
-  bool _following(_Seen s) =>
-      s.span >= _minSpan && s.count >= _minCount;
 
   @override
   Widget build(BuildContext context) {
-    // Eng uzoq hamroh bo'lganlar yuqorida
-    final list = _seen.values.toList()
-      ..sort((a, b) => b.span.compareTo(a.span));
-    final followers = list.where(_following).toList();
-    if (followers.isNotEmpty) HapticFeedback.mediumImpact();
+    final list = svc.seen.values.toList()..sort((a, b) => b.span.compareTo(a.span));
+    final followers = svc.followers;
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -123,29 +64,37 @@ class _TrackerScreenState extends State<TrackerScreen> {
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 6),
                 const Text(
-                    "Yoningizda yurib, bu ekranni ochiq qoldiring. Agar notanish qurilma "
-                    "siz bilan uzoq vaqt birga ko'rinsa, pastda qizil bilan belgilanadi. "
-                    "Avtomobil yoki sumkaga yashirilgan trekerga qarshi ishlaydi."),
-                const SizedBox(height: 10),
-                if (_error != null)
-                  Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-                FilledButton.icon(
-                  icon: Icon(_monitoring ? Icons.stop : Icons.radar),
-                  label: Text(_monitoring ? "Kuzatuvni to'xtatish" : 'Kuzatuvni boshlash'),
-                  onPressed: () => _monitoring ? _stop() : _start(),
+                    "Notanish qurilma siz bilan uzoq vaqt birga ko'rinsa, qizil bilan "
+                    "belgilanadi. Avtomobil yoki sumkaga yashirilgan trekerga qarshi ishlaydi."),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Fon rejimi'),
+                  subtitle: const Text('Ilova yopiq/minimal bo\'lsa ham kuzatadi'),
+                  value: _bg,
+                  onChanged: svc.monitoring
+                      ? null
+                      : (v) => setState(() => _bg = v),
                 ),
-                if (_monitoring && _startedAt != null)
+                if (svc.error != null)
+                  Text(svc.error!, style: const TextStyle(color: Colors.redAccent)),
+                FilledButton.icon(
+                  icon: Icon(svc.monitoring ? Icons.stop : Icons.radar),
+                  label: Text(svc.monitoring ? "Kuzatuvni to'xtatish" : 'Kuzatuvni boshlash'),
+                  onPressed: () => svc.monitoring ? svc.stop() : _start(),
+                ),
+                if (svc.monitoring && svc.startedAt != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                        'Kuzatilmoqda: ${DateTime.now().difference(_startedAt!).inMinutes} daqiqa '
-                        '• ${_seen.length} ta qurilma'),
+                        'Kuzatilmoqda: ${DateTime.now().difference(svc.startedAt!).inMinutes} daqiqa '
+                        '• ${svc.seen.length} ta qurilma'
+                        '${svc.background ? " • fon rejimi yoniq" : ""}'),
                   ),
               ],
             ),
           ),
         ),
-
         if (followers.isNotEmpty)
           Card(
             color: Colors.red.withOpacity(0.18),
@@ -159,16 +108,14 @@ class _TrackerScreenState extends State<TrackerScreen> {
                   for (final s in followers)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                          '• ${s.name.isEmpty ? "(nomsiz)" : s.name}'
+                      child: Text('• ${s.name.isEmpty ? "(nomsiz)" : s.name}'
                           '${s.trackerType != null ? " — ${s.trackerType}" : ""}\n'
-                          '  ${s.span.inMinutes} daqiqadan beri, ${s.count} marta ko\'rindi'),
+                          '  ${s.span.inMinutes} daqiqadan beri, ${s.count} marta'),
                     ),
                 ],
               ),
             ),
           ),
-
         const SizedBox(height: 8),
         const Text('Barcha kuzatilgan qurilmalar', style: TextStyle(fontWeight: FontWeight.bold)),
         if (list.isEmpty)
@@ -180,7 +127,9 @@ class _TrackerScreenState extends State<TrackerScreen> {
           Card(
             child: ListTile(
               leading: Icon(Icons.bluetooth,
-                  color: _following(s) ? Colors.red : (s.trackerType != null ? Colors.orange : null)),
+                  color: svc.following(s)
+                      ? Colors.red
+                      : (s.trackerType != null ? Colors.orange : null)),
               title: Text(s.name.isEmpty ? '(nomsiz qurilma)' : s.name),
               subtitle: Text([
                 if (s.trackerType != null) s.trackerType!,

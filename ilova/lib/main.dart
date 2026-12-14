@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'ble/detector_service.dart';
 import 'permissions.dart';
@@ -9,7 +10,28 @@ import 'screens/lens_screen.dart';
 import 'screens/radar_screen.dart';
 import 'screens/rooms_screen.dart';
 
-void main() => runApp(const App());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Fon rejimi (treker kuzatuvi) uchun bildirishnoma xizmati
+  FlutterForegroundTask.initCommunicationPort();
+  FlutterForegroundTask.init(
+    androidNotificationOptions: AndroidNotificationOptions(
+      channelId: 'fvv_tracker',
+      channelName: 'Treker kuzatuvi',
+      channelDescription: 'Fon rejimida treker kuzatuvi faol',
+      channelImportance: NotificationChannelImportance.LOW,
+      priority: NotificationPriority.LOW,
+    ),
+    iosNotificationOptions: const IOSNotificationOptions(),
+    foregroundTaskOptions: ForegroundTaskOptions(
+      eventAction: ForegroundTaskEventAction.repeat(15000),
+      autoRunOnBoot: false,
+      allowWakeLock: true,
+      allowWifiLock: true,
+    ),
+  );
+  runApp(const App());
+}
 
 class App extends StatefulWidget {
   const App({super.key});
