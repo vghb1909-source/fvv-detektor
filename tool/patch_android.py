@@ -91,3 +91,109 @@ if "FVV Detektor ruxsatlari" not in text:
     print("AndroidManifest.xml yangilandi")
 else:
     print("Ruxsatlar allaqachon bor")
+
+# --- Native audio moduli (ultratovush uchun yuqori chastotali PCM oqimi) ---
+# flutter create MainActivity.kt ni har safar qayta yaratadi, shuning uchun
+# uni EventChannel qo'shilgan variant bilan almashtiramiz.
+MAIN_ACTIVITY = r'''package uz.fvv.fvv_detektor
+
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+
+class MainActivity : FlutterActivity() {
+    @Volatile private var recording = false
+    private var thread: Thread? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "fvv/audio")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(args: Any?, sink: EventChannel.EventSink?) {
+                    if (sink != null) start(sink)
+                }
+                override fun onCancel(args: Any?) { stop() }
+            })
+    }
+
+    private fun start(sink: EventChannel.EventSink) {
+        if (recording) return
+        recording = true
+        thread = Thread {
+            // Eng yuqori namuna chastotasini tanlaymiz (48k -> 44.1k)
+            var rate = 48000
+            var minBuf = AudioRecord.getMinBufferSize(rate,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            if (minBuf <= 0) {
+                rate = 44100
+                minBuf = AudioRecord.getMinBufferSize(rate,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            }
+            if (minBuf <= 0) {
+                main.post { sink.error("buf", "AudioRecord bufer xatosi", null) }
+                recording = false
+                return@Thread
+            }
+            val bufSize = maxOf(minBuf, 8192)
+            // UNPROCESSED — ovoz filtrlarisiz (yuqori chastotalar kesilmaydi)
+            var rec = try {
+                AudioRecord(MediaRecorder.AudioSource.UNPROCESSED, rate,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize * 2)
+            } catch (e: Exception) { null }
+            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+                rec?.release()
+                rec = try {
+                    AudioRecord(MediaRecorder.AudioSource.MIC, rate,
+                        AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize * 2)
+                } catch (e: Exception) { null }
+            }
+            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+                main.post { sink.error("init", "Mikrofon ochilmadi (ruxsat?)", null) }
+                recording = false
+                return@Thread
+            }
+            val sr = rate
+            main.post { sink.success(sr) } // birinchi hodisa: namuna chastotasi (Int)
+            val buffer = ByteArray(bufSize)
+            try {
+                rec.startRecording()
+                while (recording) {
+                    val n = rec.read(buffer, 0, buffer.size)
+                    if (n > 0) {
+                        val chunk = buffer.copyOf(n)
+                        main.post { if (recording) sink.success(chunk) }
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { sink.error("read", e.message, null) }
+            } finally {
+                try { rec.stop() } catch (e: Exception) {}
+                rec.release()
+            }
+        }
+        thread!!.start()
+    }
+
+    private fun stop() {
+        recording = false
+        thread = null
+    }
+}
+'''
+
+kt_dir = Path("android/app/src/main/kotlin/uz/fvv/fvv_detektor")
+if kt_dir.exists():
+    (kt_dir / "MainActivity.kt").write_text(MAIN_ACTIVITY, encoding="utf-8")
+    print("MainActivity.kt (native audio) yozildi")
+else:
+    # paket yo'li boshqacha bo'lsa, mavjud MainActivity.kt ni topib almashtiramiz
+    for p in Path("android/app/src/main/kotlin").rglob("MainActivity.kt"):
+        p.write_text(MAIN_ACTIVITY, encoding="utf-8")
+        print(f"MainActivity.kt yozildi: {p}")
+        break

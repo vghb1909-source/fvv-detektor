@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../ble/detector_service.dart';
 import '../phone/magnet_card.dart';
+import '../phone/ultrasound_card.dart';
 
 Color levelColor(double db) {
   if (db < 3) return Colors.green;
@@ -45,6 +46,8 @@ class RadarScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const MagnetCard(),
+          const SizedBox(height: 8),
+          const UltrasoundCard(),
         ],
       );
     }
@@ -124,6 +127,8 @@ class RadarScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         const MagnetCard(),
+        const SizedBox(height: 8),
+        const UltrasoundCard(),
       ],
     );
   }
