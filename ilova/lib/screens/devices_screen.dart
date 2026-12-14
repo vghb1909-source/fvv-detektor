@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ble/detector_service.dart';
 import '../data/risk.dart';
 import '../permissions.dart';
+import 'tracker_screen.dart';
 
 Color riskColor(RiskLevel l) => switch (l) {
       RiskLevel.high => Colors.red,
@@ -58,6 +59,17 @@ class DevicesScreen extends StatelessWidget {
                 Text(n, style: const TextStyle(fontSize: 12, color: Colors.orange)),
               const SizedBox(height: 8),
               Text('Yuqori xavf: $high   •   O\'rta: $medium   •   Jami: ${list.length}'),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.my_location),
+                label: const Text('Meni kuzatayotgan treker'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Treker kuzatuvi')),
+                    body: const TrackerScreen(),
+                  ),
+                )),
+              ),
             ],
           ),
         ),
